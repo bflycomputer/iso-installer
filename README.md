@@ -21,7 +21,7 @@ This architecture would allow us to further optimize final install time to ~10 s
 Build dependencies:
 
 ```sh
-sudo pacman -S --needed archiso grub git make
+sudo pacman -S --needed archiso grub git make gcc
 ```
 
 From the repository root, run:

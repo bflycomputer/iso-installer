@@ -1,0 +1,3 @@
+ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x14e4", ATTR{device}=="0x4365", ATTR{subsystem_vendor}=="0x14e4", ATTR{subsystem_device}=="0x4365", GOTO="broadcom_wl_end"
+ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x14e4", ATTR{device}=="0x4311|0x4312|0x4315|0x4328|0x4329|0x432a|0x432b|0x432c|0x432d|0x4331|0x4358|0x4359|0x4360|0x4365|0x43a0|0x43b1", ATTR{driver_override}="wl", RUN+="/usr/bin/modprobe -q wl"
+LABEL="broadcom_wl_end"
