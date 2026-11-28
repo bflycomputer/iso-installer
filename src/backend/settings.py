@@ -4,6 +4,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from PySide6.QtCore import QDateTime, QLocale, QTimeZone
 
+from .command import run
 from .model import HOSTNAME, MAX_PASSWORD_LENGTH, USERNAME
 
 LANGUAGE_PRIORITY = ["en", "fr", "de", "es", "ar", "bn"]
@@ -103,8 +104,23 @@ def timezones(directory=Path("/usr/share/zoneinfo")):
 
 
 def device_name():
+    dmi = Path("/sys/class/dmi/id")
+    model = ""
     try:
-        return Path("/sys/class/dmi/id/product_name").read_text().strip() or "Pond"
+        result = run(["udevadm", "info", "--query=property", "--property=ID_MODEL", "--value", str(dmi)], check=False)
+        if result.returncode == 0:
+            model = result.stdout.strip()
     except OSError:
-        return "Pond"
+        pass
+    if not model:
+        try:
+            model = (dmi / "product_name").read_text(errors="replace").strip()
+        except OSError:
+            pass
+    if " ".join(model.casefold().split()).replace(".", "") in {
+        "", "system product name", "to be filled by oem", "default string", "system name", "n/a", "oem",
+        "not specified", "not applicable", "unknown", "undefined", "none", "invalid",
+    }:
+        return "Pond Installation"
+    return model
 
