@@ -53,7 +53,7 @@ def _execute(plan, profile, progress, archive=None):
         if archive is None:
             archive = system.fetch_rootfs(target / "var/tmp")
             system.verify_rootfs(archive)
-        progress(0.60)
+        progress(0.30, "extract-pond")
         system.provision(target, root, boot if uefi else None, archive, profile, progress)
         storage.current_partition(plan.disk, boot)
         if uefi:
@@ -124,7 +124,7 @@ def _execute(plan, profile, progress, archive=None):
     return tuple(warnings)
 
 
-def install(plan: Plan, profile: Profile, progress=lambda value: None, archive=None) -> tuple[str, ...]:
+def install(plan: Plan, profile: Profile, progress=lambda value, stage=None: None, archive=None) -> tuple[str, ...]:
     """Install in the dedicated child process, with a private mount namespace.
 
     A failed replacement cannot recover erased data. Power-loss resume is not supported.

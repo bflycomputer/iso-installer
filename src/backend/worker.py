@@ -45,9 +45,13 @@ def execute(data, report, archive=None):
         raise backend.InstallError('Installation requires the installer live environment as root')
     plan, profile = decode(data)
     revalidate(plan.disk)
-    def progress(value):
+    def progress(value, stage=None):
+        if stage:
+            report({'type': 'stage', 'value': stage})
         report({'type': 'progress', 'value': value})
 
+    if archive is not None:
+        report({'type': 'stage', 'value': 'extract-pond'})
     warnings = backend.install(plan, profile, progress, archive)
     progress(1)
     report({'type': 'done', 'warnings': list(warnings)})

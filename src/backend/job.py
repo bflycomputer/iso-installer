@@ -12,6 +12,8 @@ from .worker import request
 
 class InstallJob(QObject):
     progressChanged = Signal(float)
+    stageChanged = Signal(str)
+    speedChanged = Signal(float)
     completed = Signal(bool, str, list)
 
     def __init__(self, parent=None):
@@ -41,6 +43,8 @@ class InstallJob(QObject):
                 event = json.loads(bytes(self.process.readLine()))
                 if event['type'] == 'progress' and not self._cancelled:
                     self.progressChanged.emit(float(event['value']))
+                elif event['type'] == 'stage':
+                    self.stageChanged.emit(event['value'])
                 elif event['type'] == 'done':
                     self._result = (True, '', event.get('warnings', []))
                 elif event['type'] == 'error':
@@ -53,9 +57,11 @@ class InstallJob(QObject):
         lines = self._download.replace('\r', '\n').split('\n')
         self._download = lines.pop()[-256:]
         for line in lines:
-            match = re.search(r'^\[#[0-9a-f]+\s+[^\]]*?\((\d+)%\)', line)
+            match = re.search(r'^\[#[0-9a-f]+\s+[^\]]*?\((\d+)%\)(?:[^\]]*?DL:([\d.]+)([BKMG]))?', line)
             if match and not self._cancelled:
-                self.progressChanged.emit(0.04 + 0.56 * float(match[1]) / 100)
+                self.progressChanged.emit((4 + 0.26 * int(match[1])) / 100)
+                if match[2]:
+                    self.speedChanged.emit(float(match[2]) * 1024 ** 'BKMG'.index(match[3]) / 1e6)
 
     def _error(self, error):
         if error == QProcess.FailedToStart:

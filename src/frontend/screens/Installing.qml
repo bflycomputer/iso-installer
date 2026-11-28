@@ -9,7 +9,7 @@ Rectangle {
     color: Theme.bg
 
     readonly property real designScale: Math.min(width / 1728, height / 1117)
-    property int tick: 0
+    property int bufferFrame: 0
     readonly property real progress: controller.progress
     readonly property int filledBlocks: Math.floor(progress * 10)
     property int completedCount: 0
@@ -18,42 +18,60 @@ Rectangle {
     // words as coloured tags.
     readonly property var words: controller.deviceName.trim().split(/\s+/).slice(0, 4)
 
-    readonly property int bufferFrame: Math.floor(tick / 3) % 2
-    readonly property var loaderFrames: [
-        ["cross-straight.svg", "cross-diagonal.svg"],
-        ["diamond.svg", "square.svg"],
-        ["download-raised.svg", "download-lowered.svg"],
-        ["hourglass.svg", "hourglass.svg"],
-        ["sprout.svg", "plant.svg"]
+    readonly property var deviceColors: [
+        { bg: "#ffe51d", fg: "#632b0f" }, { bg: "#ff9f67", fg: "#632b0f" },
+        { bg: "#cba6f7", fg: "#33273d" }, { bg: "#ff9faf", fg: "#632b0f" }
     ]
+    readonly property var stages: ({
+        "download-pond": { labels: ["Downloading", "Pond"], loader: "download",
+                           colors: ["#ffe51d", "#632b0f", "#cef058", "#1b322d", "#cba6f7", "#33273d"] },
+        "extract-pond": { labels: ["Extracting", "Pond"], loader: "hourglass",
+                          colors: ["#ff9f67", "#632b0f", "#cef058", "#1b322d"] },
+        "download-updates": { labels: ["Downloading", "Updates"], loader: "download",
+                              colors: ["#cba6f7", "#33273d", "#ffe51d", "#632b0f", "#ffe51d", "#632b0f"] },
+        "install-updates": { labels: ["Installing", "Updates"], loader: "diamond",
+                             colors: ["#ffe51d", "#632b0f", "#cef058", "#1b322d"] },
+        "install-drivers": { labels: ["Installing", "Drivers"], loader: "sprout",
+                             colors: ["#ffe51d", "#632b0f", "#cef058", "#1b322d"] },
+        "finalize-installation": { labels: ["Finalizing", "Installation"], loader: "hourglass",
+                                   colors: ["#ff9f67", "#632b0f", "#cef058", "#1b322d"] }
+    })
 
-    readonly property var deviceColorSets: [
-        [{ bg: "#ffe51d", fg: "#632b0f" }, { bg: "#ff9f67", fg: "#632b0f" },
-         { bg: "#cba6f7", fg: "#33273d" }, { bg: "#ff9faf", fg: "#632b0f" }],
-        [{ bg: "#ff9faf", fg: "#33273d" }, { bg: "#cef058", fg: "#1b322d" },
-         { bg: "#ff9f67", fg: "#632b0f" }, { bg: "#ffe51d", fg: "#632b0f" }],
-        [{ bg: "#cba6f7", fg: "#33273d" }, { bg: "#ffe51d", fg: "#632b0f" },
-         { bg: "#94e2d5", fg: "#33273d" }, { bg: "#cef058", fg: "#1b322d" }]
-    ]
-    readonly property var installationColorSets: [
-        [{ bg: "#ffe51d", fg: "#632b0f" }, { bg: "#cef058", fg: "#1b322d" },
-         { bg: "#ff9f67", fg: "#632b0f" }, { bg: "#632b0f", fg: "#ff9f67" }],
-        [{ bg: "#ff9f67", fg: "#632b0f" }, { bg: "#cba6f7", fg: "#33273d" },
-         { bg: "#ff9faf", fg: "#632b0f" }, { bg: "#33273d", fg: "#ff9faf" }],
-        [{ bg: "#cba6f7", fg: "#33273d" }, { bg: "#ffe51d", fg: "#632b0f" },
-         { bg: "#cef058", fg: "#1b322d" }, { bg: "#1b322d", fg: "#cef058" }]
-    ]
+    readonly property var chipWidths: ({ Downloading: 148, Extracting: 148, Installing: 113, Finalizing: 118,
+                                         Pond: 75, Updates: 103, Drivers: 95, Installation: 131 })
 
-    function labelSet(index) {
-        const order = index < 4 ? index : words.length + index - 4
-        return Math.floor(Math.max(0, tick - order - 1) / 20) % 3
+    property string shownStage: ""
+    readonly property var shown: stages[shownStage] || stages["download-pond"]
+    readonly property int chipCount: shown.colors.length / 2 + 1
+    property int chipsGone: 0
+    property int chipsArrived: 0
+
+    function chipOpacity(index) {
+        return index >= chipsGone && index < chipsArrived ? 1 : 0
     }
 
     Timer {
-        interval: 250
+        interval: Theme.motionFrameMs
         running: root.visible
         repeat: true
-        onTriggered: root.tick += 1
+        onTriggered: root.bufferFrame = 1 - root.bufferFrame
+    }
+
+    Timer {
+        interval: 150
+        running: root.shownStage !== controller.stage || root.chipsArrived < root.chipCount
+        repeat: true
+        onTriggered: {
+            if (root.shownStage === controller.stage) {
+                root.chipsArrived += 1
+            } else if (root.chipsGone < root.chipsArrived) {
+                root.chipsGone += 1
+            } else {
+                root.shownStage = controller.stage
+                root.chipsGone = 0
+                root.chipsArrived = 0
+            }
+        }
     }
 
     Timer {
@@ -61,6 +79,41 @@ Rectangle {
         running: root.progress >= 1 && root.completedCount < 10
         repeat: true
         onTriggered: root.completedCount += 1
+    }
+
+    component LoaderTile: Item {
+        id: tile
+
+        required property string animation
+        required property int frame
+        readonly property var frames: ({
+            diamond: ["diamond.svg", "square.svg"],
+            download: ["download-raised.svg", "download-lowered.svg"],
+            hourglass: ["hourglass.svg", "hourglass.svg"],
+            sprout: ["sprout.svg", "plant.svg"]
+        })
+        readonly property rect box: animation === "hourglass" ? Qt.rect(22.056, 17, 35.887, 46.578)
+            : animation !== "sprout" ? Qt.rect(0, 0, 80, 80)
+            : frame === 0 ? Qt.rect(23.884, 39.887, 32.233, 20.113) : Qt.rect(19, 18.73, 41.999, 41.671)
+
+        width: 80
+        height: 80
+        clip: true
+
+        Rectangle {
+            anchors.fill: parent
+            color: tile.animation === "hourglass" ? "#ff9f67" : "#ffe51d"
+        }
+
+        Image {
+            x: tile.box.x
+            y: tile.box.y
+            width: tile.box.width
+            height: tile.box.height
+            source: "../assets/animations/" + tile.frames[tile.animation][tile.frame]
+            sourceSize: Qt.size(width * 2, height * 2)
+            rotation: tile.animation === "hourglass" && tile.frame === 1 ? 90 : 0
+        }
     }
 
     Item {
@@ -112,48 +165,10 @@ Rectangle {
                         sourceSize: Qt.size(162, 162)
                     }
 
-                    Item {
-                        anchors.fill: parent
+                    LoaderTile {
                         visible: block.blockState === "active"
-                        clip: true
-
-                        readonly property int animation: (block.index % 5) + 1
-                        readonly property string frameSource: "../assets/animations/"
-                            + root.loaderFrames[animation - 1][root.bufferFrame]
-
-                        Image {
-                            anchors.fill: parent
-                            visible: parent.animation <= 3
-                            source: parent.animation <= 3 ? parent.frameSource : ""
-                            sourceSize: Qt.size(160, 160)
-                        }
-
-                        Rectangle {
-                            anchors.fill: parent
-                            visible: parent.animation === 4 || parent.animation === 5
-                            color: parent.animation === 4 ? "#ff9f67" : "#ffe51d"
-
-                            Image {
-                                visible: parent.parent.animation === 4
-                                source: parent.parent.animation === 4 ? parent.parent.frameSource : ""
-                                x: 22.056
-                                y: 17
-                                width: 35.887
-                                height: 46.578
-                                rotation: root.bufferFrame === 1 ? 90 : 0
-                                sourceSize: Qt.size(72, 94)
-                            }
-
-                            Image {
-                                visible: parent.parent.animation === 5
-                                source: parent.parent.animation === 5 ? parent.parent.frameSource : ""
-                                x: root.bufferFrame === 0 ? 23.884 : 19
-                                y: root.bufferFrame === 0 ? 39.887 : 18.73
-                                width: root.bufferFrame === 0 ? 32.233 : 41.999
-                                height: root.bufferFrame === 0 ? 20.113 : 41.671
-                                sourceSize: Qt.size(84, 84)
-                            }
-                        }
+                        animation: root.shown.loader
+                        frame: root.bufferFrame
                     }
                 }
             }
@@ -171,13 +186,13 @@ Rectangle {
                     id: word
                     required property int index
                     required property var modelData
-                    // The third and fourth words sit 40 px apart, clearing the
+                    // The third and fourth words sit 50 px apart, clearing the
                     // loader column; the first two are adjacent.
-                    readonly property int leadingGap: index >= 2 ? 40 : 0
+                    readonly property int leadingGap: index >= 2 ? 50 : 0
                     width: plate.width + leadingGap
                     height: 54
 
-                    readonly property var colors: root.deviceColorSets[root.labelSet(index)][index]
+                    readonly property var colors: root.deviceColors[index]
 
                     Rectangle {
                         id: plate
@@ -200,39 +215,65 @@ Rectangle {
             }
         }
 
-        Item {
-            id: readout
-            x: 1322
+        Row {
+            anchors.right: parent.right
+            anchors.rightMargin: 10
             y: 532
-            width: 396
-            height: 54
-
-            readonly property var labels: ["Installing", "Pond", String(Math.round(root.progress * 100)), "%"]
-            readonly property var offsets: [0, 162.576, 288, 341.578]
-            readonly property var widths: [113, 75, 54, 54]
+            spacing: 50
 
             Repeater {
-                model: 4
+                model: root.shown.labels
 
-                Item {
+                Rectangle {
                     id: chip
                     required property int index
-                    x: readout.offsets[index]
-                    y: 0
-                    width: readout.widths[index]
+                    required property string modelData
+                    width: root.chipWidths[modelData]
                     height: 54
-
-                    readonly property var colors: root.installationColorSets[root.labelSet(index + 4)][index]
-
-                    Rectangle { anchors.fill: parent; color: chip.colors.bg }
+                    color: root.shown.colors[index * 2]
+                    opacity: root.chipOpacity(index)
 
                     Text {
+                        id: chipText
                         anchors.centerIn: parent
-                        text: readout.labels[chip.index]
-                        color: chip.colors.fg
+                        text: chip.modelData
+                        color: root.shown.colors[chip.index * 2 + 1]
                         font.family: Theme.displayFont
                         font.pixelSize: 20
-                        font.weight: chip.index === 3 ? Font.Medium : 350
+                        font.weight: 350
+                    }
+                }
+            }
+
+            Row {
+                Item {
+                    width: 54
+                    height: 54
+                    opacity: root.chipOpacity(2)
+
+                    LoaderTile {
+                        animation: root.shown.loader
+                        frame: root.bufferFrame
+                        scale: 0.675
+                        transformOrigin: Item.TopLeft
+                    }
+                }
+
+                Rectangle {
+                    width: speedText.implicitWidth + 26
+                    height: 54
+                    visible: root.chipCount === 4
+                    color: root.shown.colors[4] ?? "transparent"
+                    opacity: root.chipOpacity(3)
+
+                    Text {
+                        id: speedText
+                        anchors.centerIn: parent
+                        text: controller.downloadSpeed
+                        color: root.shown.colors[5] ?? "transparent"
+                        font.family: Theme.displayFont
+                        font.pixelSize: 20
+                        font.weight: 350
                     }
                 }
             }

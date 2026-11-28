@@ -6,13 +6,19 @@ from pathlib import Path
 import subprocess
 import threading
 
-from PySide6.QtCore import Property, QObject, Signal, Slot
+from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
 import backend
 from .job import InstallJob
 from .settings import confirmation_error, device_name, hostname_error, keyboards, languages, password_error, timezones, username_error
 from . import disks
 from .wifi import DictModel, WifiModel
+
+
+def received_bytes():
+    with open('/proc/net/dev') as source:
+        return sum(int(line.split(':')[1].split()[0]) for line in list(source)[2:]
+                   if line.split(':')[0].strip() != 'lo')
 
 
 class Controller(QObject):
@@ -37,6 +43,9 @@ class Controller(QObject):
         self._selected_ssid, self._drive, self._option = '', 0, 0
         self._username = self._password = self._confirmation = self._hostname = ''
         self._progress, self._failed, self._failure, self._warnings = 0.0, False, '', []
+        self._stage, self._received, self._speed = 'download-pond', 0, 0.0
+        self._speed_timer = QTimer(self, interval=1000)
+        self._speed_timer.timeout.connect(self._sample_speed)
         self._disks, self._storage_ready, self._installer, self._busy = [], False, None, False
         self._worker = None
         self._drives = DictModel(['name', 'kind', 'detail', 'capacity', 'used', 'available', 'capacityBytes', 'usedBytes', 'empty'], self)
@@ -119,6 +128,8 @@ class Controller(QObject):
     def _job(self):
         job = InstallJob(self)
         job.progressChanged.connect(self._progressed)
+        job.stageChanged.connect(self._staged)
+        job.speedChanged.connect(self._downloading)
         job.completed.connect(self._done)
         return job
 
@@ -205,6 +216,8 @@ class Controller(QObject):
             return
         self._installer, self._worker = self._worker or self._job(), None
         self._busy = True
+        self._received = received_bytes()
+        self._speed_timer.start()
         self.installationChanged.emit()
         self._go('Installing')
         self._installer.start(plan, profile)
@@ -213,10 +226,26 @@ class Controller(QObject):
         self._progress = max(self._progress, min(1.0, value))
         self.installationChanged.emit()
 
+    def _staged(self, stage):
+        self._stage, self._speed = stage, 0.0
+        self.installationChanged.emit()
+
+    def _downloading(self, speed):
+        self._speed = speed
+        self.installationChanged.emit()
+
+    def _sample_speed(self):
+        received = received_bytes()
+        if self._stage == 'download-updates':
+            self._speed = max(0, received - self._received) / 1e6
+            self.installationChanged.emit()
+        self._received = received
+
     def _done(self, ok, message, warnings):
         if self._installer is None:
             self._worker = None
             return
+        self._speed_timer.stop()
         self._busy, self._failed, self._failure, self._warnings = False, not ok, message, warnings
         if not ok:
             logging.error('Installation failed: %s', message)
@@ -296,6 +325,8 @@ class Controller(QObject):
     confirmationError = Property(str, lambda self: confirmation_error(self._password, self._confirmation), notify=profileChanged)
     hostnameError = Property(str, lambda self: hostname_error(self._hostname), notify=profileChanged)
     progress = Property(float, lambda self: self._progress, notify=installationChanged)
+    stage = Property(str, lambda self: self._stage, notify=installationChanged)
+    downloadSpeed = Property(str, lambda self: f'{self._speed:.{1 if self._speed < 9.95 else 0}f} MB/s', notify=installationChanged)
     failed = Property(bool, lambda self: self._failed, notify=installationChanged)
     powerAvailable = Property(bool, lambda self: os.geteuid() == 0 and Path('/etc/pond-installer-live').is_file(), constant=True)
     failureMessage = Property(str, lambda self: self._failure, notify=installationChanged)
