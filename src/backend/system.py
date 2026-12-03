@@ -130,17 +130,7 @@ def provision(target, root, esp, archive, profile, progress=lambda value, stage=
     artifacts = ["boot/vmlinuz-linux-pond", "boot/initramfs-linux-pond.img",
                  "boot/vmlinuz-linux-pond-lts", "boot/initramfs-linux-pond-lts.img"]
     if esp is not None:
-        stub = target / "root/pond-grub-stub.cfg"
-        stub.write_text(
-            "insmod part_gpt\n"
-            "insmod btrfs\n"
-            f"search --no-floppy --fs-uuid --set=root {root_uuid}\n"
-            "configfile ($root)/@/boot/grub/grub.cfg\n"
-        )
-        run(prefix + ["grub-mkstandalone", "--format=x86_64-efi", "--output=/root/grubx64.efi",
-                      "--locales=", "--fonts=unicode", "boot/grub/grub.cfg=/root/pond-grub-stub.cfg"])
-        stub.unlink()
-        artifacts.append("root/grubx64.efi")
+        artifacts.append("usr/lib/grub/x86_64-efi/monolithic/grubx64.efi")
     for artifact in artifacts:
         if not (target / artifact).is_file() or (target / artifact).stat().st_size == 0:
             raise InstallError("A required boot artifact is missing")

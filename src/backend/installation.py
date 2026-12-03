@@ -73,13 +73,13 @@ def _execute(plan, profile, progress, archive=None):
             candidate = esp_mount / "EFI/pond"
             candidate.mkdir(parents=True, exist_ok=True)
             boot_dir = candidate
-            loader = candidate / "grubx64.efi"
-            shutil.copyfile(target / "root/grubx64.efi", loader)
-            if not loader.stat().st_size:
-                raise InstallError("Pond's EFI loader is empty")
+            root_uuid = run(["blkid", "-s", "UUID", "-o", "value", root.path]).stdout.strip()
+            (candidate / "grub.cfg").write_text(
+                f"search.fs_uuid {root_uuid} root\nset prefix=($root)/@/boot/grub\nconfigfile $prefix/grub.cfg\n")
+            loader = target / "usr/lib/grub/x86_64-efi/monolithic/grubx64.efi"
+            shutil.copyfile(loader, candidate / "grubx64.efi")
             (esp_mount / "EFI/BOOT").mkdir(exist_ok=True)
             shutil.copyfile(loader, esp_mount / "EFI/BOOT/BOOTX64.EFI")
-            (target / "root/grubx64.efi").unlink()
             run(["sync"])
             run(["efibootmgr", "--create", "--disk", plan.disk.path,
                  "--part", str(esp.number), "--label", "Pond", "--loader", r"\EFI\pond\grubx64.efi"])
