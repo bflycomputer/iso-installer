@@ -27,8 +27,8 @@ def _validate_esp(plan, mount):
     run(["mount", "-t", "vfat", "-o", "ro,nosuid,nodev,noexec,umask=0077", plan.esp.path, str(mount)])
     try:
         space = os.statvfs(mount)
-        if space.f_bavail * space.f_frsize < 32 * 1024**2:
-            raise InstallError("The EFI partition needs at least 32 MiB free")
+        if space.f_bavail * space.f_frsize < 8 * 1024**2:
+            raise InstallError("The EFI partition needs at least 8 MiB free")
     finally:
         run(["umount", str(mount)])
 
