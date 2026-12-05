@@ -169,15 +169,11 @@ class WifiModel(DictModel):
     def connectToNetwork(self, ssid, password):
         if not ssid or self._job.state() != QProcess.NotRunning:
             return
-        if any(c in password for c in "\n\r\0"):
-            self.connectionFailed.emit("The Wi-Fi password contains an unsupported character.")
-            return
         self._ssid = ssid
         self._set("_connecting", self.connectingChanged, True)
         self._set("_error", self.errorMessageChanged, "")
-        self._job.start("nmcli", ["--wait", "45", "--ask", "device", "wifi", "connect", self._ssid])
-        self._job.write((password + "\n").encode())
-        self._job.closeWriteChannel()
+        secret = ["password", password] if password else []
+        self._job.start("nmcli", ["--wait", "45", "device", "wifi", "connect", self._ssid, *secret])
 
     def _joined(self, code, _status):
         self._set("_connecting", self.connectingChanged, False)
