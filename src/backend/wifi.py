@@ -73,6 +73,7 @@ class WifiModel(DictModel):
     networkConnectedChanged = Signal()
     ethernetConnectedChanged = Signal()
     errorMessageChanged = Signal()
+    passwordRejectedChanged = Signal()
     connectionSucceeded = Signal()
     connectionFailed = Signal(str)
 
@@ -84,6 +85,7 @@ class WifiModel(DictModel):
         self._network_connected = False
         self._ethernet_connected = False
         self._error = ""
+        self._password_rejected = False
         self._scan_enabled = False
         self._scan_timer = QTimer(self)
         self._scan_timer.setInterval(5000)
@@ -115,6 +117,7 @@ class WifiModel(DictModel):
     networkConnected = Property(bool, lambda self: self._network_connected, notify=networkConnectedChanged)
     ethernetConnected = Property(bool, lambda self: self._ethernet_connected, notify=ethernetConnectedChanged)
     errorMessage = Property(str, lambda self: self._error, notify=errorMessageChanged)
+    passwordRejected = Property(bool, lambda self: self._password_rejected, notify=passwordRejectedChanged)
 
     def _set(self, name, signal, value):
         if getattr(self, name) != value:
@@ -172,6 +175,7 @@ class WifiModel(DictModel):
         self._ssid = ssid
         self._set("_connecting", self.connectingChanged, True)
         self._set("_error", self.errorMessageChanged, "")
+        self._set("_password_rejected", self.passwordRejectedChanged, False)
         secret = ["password", password] if password else []
         self._job.start("nmcli", ["--wait", "45", "device", "wifi", "connect", self._ssid, *secret])
 
@@ -182,6 +186,8 @@ class WifiModel(DictModel):
             self._set("_network_connected", self.networkConnectedChanged, True)
             self.connectionSucceeded.emit()
             return
+        rejected = b"Secrets were required" in bytes(self._job.readAllStandardError())
+        self._set("_password_rejected", self.passwordRejectedChanged, rejected)
         self._set("_error", self.errorMessageChanged, "Could not join the network.")
         self.connectionFailed.emit(self._error)
 

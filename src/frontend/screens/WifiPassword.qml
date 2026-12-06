@@ -81,7 +81,8 @@ Item {
         showStatus: !root.editing
         busy: root.connecting
         success: root.connected
-        message: root.connecting ? "Connecting" : root.connected ? "Connected" : "Failed to connect"
+        message: root.connecting ? "Connecting" : root.connected ? "Connected"
+               : controller.wifi.passwordRejected ? "Incorrect password" : "Failed to connect"
 
         Item {
             anchors.fill: parent
