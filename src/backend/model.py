@@ -16,7 +16,7 @@ ESP_BYTES = 512 * MIB
 ESP_TYPE = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
 ROOT_TYPE = "0fc63daf-8483-4772-8e79-3d69d8477de4"
 BIOS_TYPE = "21686148-6449-6e6f-744e-656564454649"
-ROOTFS_SHA256 = "18d6c2aefdd8df5405cb49dbf1405a597047ff0e298f6fd1e9b21b624014c55c"
+ROOTFS_SHA256 = "e3e6f3d5b6a7193a3276fa3c0748657c20c4933c8c93299b2ebf3c9eb2886000"
 ROOTFS_URL = f"https://releases.butterfly.so/rootfs/{ROOTFS_SHA256}/pond-rootfs.tar.zst"
 SUBVOLUMES = (
     ("@", "/"), ("@home", "/home"), ("@root", "/root"), ("@srv", "/srv"),
