@@ -3,6 +3,8 @@ from pathlib import Path
 
 import backend
 
+BLOCK = Path('/sys/class/block')
+
 
 def size_label(value):
     return f'{value / 1e12:.1f} TB' if value >= 1e12 else f'{value / 1e9:.1f} GB'
@@ -35,9 +37,23 @@ def drive_kind(block):
     return f"{'External' if hotplug(device) else 'Internal'} {bus}"
 
 
+def other_fixed_disk(disk):
+    for partition in BLOCK.glob('*/partition'):
+        block = partition.resolve().parent.parent
+        if block.name == Path(disk.path).name:
+            continue
+        try:
+            kind = drive_kind(block)
+        except OSError:
+            kind = ''
+        if not kind.startswith(('External', 'SD')):
+            return True
+    return False
+
+
 def drive_row(disk):
     used = sum(p.size for p in disk.partitions)
-    block = Path('/sys/class/block') / Path(disk.path).name
+    block = BLOCK / Path(disk.path).name
     try:
         name = (block / 'device/model').read_text().strip()
     except OSError:
@@ -57,11 +73,12 @@ def options(disk):
     if disk is None:
         return []
     choices, unavailable = [], []
+    keep_esp = other_fixed_disk(disk)
     for mode in (backend.Mode.FREE_SPACE, backend.Mode.REPLACE):
         if mode is backend.Mode.FREE_SPACE and not disk.partitions:
             continue
         try:
-            plan = backend.plan_install(disk, mode, boot_mode=backend.current_boot_mode())
+            plan = backend.plan_install(disk, mode, boot_mode=backend.current_boot_mode(), keep_esp=keep_esp)
         except backend.NoSpaceError:
             unavailable.append({'mode': mode.value, 'available': False})
             continue

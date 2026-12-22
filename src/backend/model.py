@@ -126,12 +126,14 @@ def gaps(size, partitions):
     return result
 
 
-def plan_install(disk: Disk, mode: Mode, *, boot_mode: BootMode = BootMode.UEFI) -> Plan:
+def plan_install(disk: Disk, mode: Mode, *, boot_mode: BootMode = BootMode.UEFI, keep_esp: bool = True) -> Plan:
     if disk.busy or disk.read_only:
         raise InstallError("The selected disk is unavailable or in use")
     if disk.size < 21 * GIB:
         raise InstallError("Pond needs at least 22GB of space")
     esps = [p for p in disk.partitions if p.kind == ESP_TYPE]
+    if mode is Mode.REPLACE and not keep_esp:
+        esps = []
     if boot_mode is BootMode.UEFI and len(esps) > 1:
         raise InstallError(f"This disk has {len(esps)} EFI partitions, wipe it before attempting to install")
     esp = esps[0] if esps else None

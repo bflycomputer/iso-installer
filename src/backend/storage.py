@@ -84,7 +84,7 @@ def create_partitions(plan: Plan, created: list[Partition]):
     if plan.mode is Mode.REPLACE:
         if plan.disk.table == "gpt":
             for p in plan.disk.partitions:
-                if p.kind != ESP_TYPE:
+                if plan.esp is None or p.kind != ESP_TYPE:
                     current_partition(plan.disk, p)
                     bd.part.delete_part(plan.disk.path, p.path)
         else:

@@ -170,7 +170,8 @@ class Controller(QObject):
             self._go('DriveSelect')
         elif route == 'DriveSelect' and self._disk():
             try:
-                backend.plan_install(self._disk(), backend.Mode.REPLACE, boot_mode=backend.current_boot_mode())
+                backend.plan_install(self._disk(), backend.Mode.REPLACE, boot_mode=backend.current_boot_mode(),
+                                     keep_esp=disks.other_fixed_disk(self._disk()))
                 self._go('DiskUse')
             except backend.InstallError as error:
                 self._set_error(str(error))

@@ -15,14 +15,14 @@ from backend.storage import revalidate
 
 def request(plan, profile):
     return {'disk': asdict(plan.disk), 'mode': plan.mode.value,
-            'boot_mode': plan.boot_mode.value, 'profile': asdict(profile)}
+            'boot_mode': plan.boot_mode.value, 'keep_esp': plan.esp is not None, 'profile': asdict(profile)}
 
 
 def decode(data):
     disk = dict(data['disk'])
     disk['partitions'] = tuple(Partition(**part) for part in disk['partitions'])
     plan = backend.plan_install(backend.Disk(**disk), backend.Mode(data['mode']),
-                                boot_mode=backend.BootMode(data['boot_mode']))
+                                boot_mode=backend.BootMode(data['boot_mode']), keep_esp=data['keep_esp'])
     profile = backend.Profile(**data['profile'])
     return plan, profile
 
